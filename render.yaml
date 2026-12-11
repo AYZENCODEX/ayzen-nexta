@@ -12,7 +12,7 @@ services:
     plan: free
     region: singapore
     branch: main
-    buildCommand: npm ci --include=dev
+    buildCommand: npm install --include=dev --no-audit --no-fund
     startCommand: node --import tsx db/migrate.ts && node --import tsx db/seed-cli.ts && npm start
     healthCheckPath: /api/health
     envVars:
