@@ -99,3 +99,6 @@ export function powPath(role: Role): string | null {
   if (ROLE_PORTAL[role] === 'admin') return '/admin/pow';
   return null;
 }
+
+/** Human label for a POW kind ("management" -> "Management"). Used by the IT dashboard table. */
+export const kindLabel = (k: string): string => k.charAt(0).toUpperCase() + k.slice(1);
