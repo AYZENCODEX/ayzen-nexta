@@ -1,0 +1,34 @@
+databases:
+  - name: nexta-db
+    plan: free
+    region: singapore
+    databaseName: nexta
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: nexta-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev
+    startCommand: node --import tsx db/migrate.ts && node --import tsx db/seed-cli.ts && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexta-db
+          property: connectionString
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: SESSION_COOKIE_NAME
+        value: nexta_sid
+      - key: STORAGE_DRIVER
+        value: local
+      - key: UPLOAD_DIR
+        value: ./uploads
