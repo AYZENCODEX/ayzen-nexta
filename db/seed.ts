@@ -14,6 +14,19 @@ export async function seedAdmin(db: DB, username: string, password: string) {
   return u!.id;
 }
 
+/**
+ * Demo-seed guard. Every demo account shares one published password, so the demo org must never land in a
+ * production database by accident: production has to opt in explicitly with SEED_DEMO_ALLOW=1.
+ */
+export function assertDemoSeedAllowed(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.NODE_ENV === 'production' && env.SEED_DEMO_ALLOW !== '1') {
+    throw new Error(
+      'Refusing to seed the demo org in production: it creates ceo/president/hr/manager accounts that all share one password. ' +
+        'Use ADMIN_USERNAME + ADMIN_PASSWORD, or set SEED_DEMO_ALLOW=1 on a throwaway environment.',
+    );
+  }
+}
+
 /** Demo org: ceo > president > co_president > hr > 2 managers > 3 interns each, + cfo/cmo/cro/cm/cto. Password for all: Nexta@123 */
 export async function seedDemo(db: DB) {
   const passwordHash = await hashPassword('Nexta@123'); // hash once, reuse (argon2 is slow on purpose)

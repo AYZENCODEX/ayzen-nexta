@@ -1,0 +1,20 @@
+{
+  "name": "@ayzen/nexta-core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework-free Nexta domain core: roles, permissions, nav, approval chains, task transitions, salary math. Imported by both the API and the SPA.",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src/index.mjs",
+    "src/index.d.ts"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

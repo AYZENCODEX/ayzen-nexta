@@ -39,7 +39,7 @@ import { usersRouter } from './routes/users';
 
 export function createApp(
   db: DB = defaultDb,
-  opts: { loginLimit?: number; mount?: (app: Express) => void } = {},
+  opts: { loginLimit?: number; uploadLimit?: number; mount?: (app: Express) => void } = {},
 ) {
   const app = express();
   app.locals.db = db; // read by getScope() / audit()
@@ -90,7 +90,7 @@ export function createApp(
   app.use('/api/seasons', seasonsRouter(db)); // S24
   app.use('/api/me/season', meSeasonRouter(db)); // S24
   app.use('/api/notifications', notificationsRouter(db)); // S25
-  app.use('/api/uploads', uploadsRouter(db));
+  app.use('/api/uploads', uploadsRouter(db, opts));
   app.use('/api/admin/jobs', adminJobsRouter(db));
   app.use('/api/analytics', analyticsRouter(db)); // funnel, leaderboard, revenue
   app.use('/api/settings', settingsRouter(db)); // settings registry
