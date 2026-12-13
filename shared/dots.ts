@@ -36,6 +36,40 @@ export function nextStatuses(from: LeadStatus): LeadStatus[] {
   return LEAD_STATUSES.filter((to) => canTransition(from, to));
 }
 
+export interface PipelineSummary {
+  total: number;
+  dots: number;
+  byStatus: Record<LeadStatus, number>;
+  sold: number;
+  active: number;
+  conversionPct: number;
+}
+
+/**
+ * Pipeline counts, dot score and sold conversion for a set of leads (pure).
+ * An unknown status is counted as 'new' so a bad row never skews the total.
+ * Promoted from the standalone Nexta core; nothing else from it was worth keeping.
+ */
+export function pipelineSummary(leads: ReadonlyArray<{ status: string }>): PipelineSummary {
+  const byStatus = Object.fromEntries(LEAD_STATUSES.map((s) => [s, 0])) as Record<LeadStatus, number>;
+  let dots = 0;
+  for (const lead of leads) {
+    const status = (LEAD_STATUSES as readonly string[]).includes(lead.status) ? (lead.status as LeadStatus) : 'new';
+    byStatus[status] += 1;
+    dots += DOT[status];
+  }
+  const total = leads.length;
+  const sold = byStatus.sold;
+  return {
+    total,
+    dots,
+    byStatus,
+    sold,
+    active: total - sold - byStatus.not_interested - byStatus.spam - byStatus.dnc,
+    conversionPct: total ? Math.round((sold / total) * 100) : 0,
+  };
+}
+
 export const SALE_PLANS = ['1m', '6m'] as const;
 export type SalePlan = (typeof SALE_PLANS)[number];
 export const SALE_POINTS: Record<SalePlan, number> = { '1m': 1, '6m': 3 }; // PDF 5.2.1

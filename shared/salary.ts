@@ -19,6 +19,9 @@ export function computeSalary(rule: SalaryRule, points: number): SalaryResult {
   };
 }
 
+/** The v1 rule used when a role/month has no row yet (PDF 5.2.1). */
+export const DEFAULT_SALARY_RULE: Readonly<SalaryRule> = Object.freeze({ targetPoints: 36, pointValue: 100, baseAmount: 4000 });
+
 // Pool scaling (PDF 2.4.4): if total exceeds the pool budget, scale everyone by the same ratio.
 export function scaleToBudget(amounts: number[], budget: number): number[] {
   const total = amounts.reduce((a, b) => a + b, 0);

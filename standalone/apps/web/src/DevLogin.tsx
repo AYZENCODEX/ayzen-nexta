@@ -1,39 +1,41 @@
 /**
- * Local sign-in screen.
+ * Local sign-in screen for the SPA.
  *
- * Nexta does not own production logins: the host signs the user in and hands the
- * API a userId (see apps/api/src/adapters/auth.ts). For local work this page asks
- * the API's dev-login route for a session cookie for a seeded account id, so the
- * real routes, the real auth middleware and the real authorization all run.
- * The route 404s when NEXTA_DEV_AUTH is not 1 or NODE_ENV is production.
+ * It signs in through the repository-root API (`POST /api/auth/login`, argon2 +
+ * session cookie), not through a Nexta-local route: this workspace ships no
+ * server of its own. The seeded accounts come from `db/seed.ts` (`seedDemo`),
+ * password `Nexta@123`.
  */
 import { useState } from "react";
 
 const SEEDED = [
-  { id: 1, label: "Ayesha Karim · CEO" },
-  { id: 2, label: "Rafi Hossain · HR" },
-  { id: 3, label: "Nabila Islam · Manager" },
-  { id: 4, label: "Tanvir Ahmed · Intern" },
-  { id: 5, label: "Sadia Noor · Intern (no login linked)" },
+  { username: "ceo", label: "ceo · CEO" },
+  { username: "hr1", label: "hr1 · HR" },
+  { username: "manager1", label: "manager1 · Manager" },
+  { username: "intern_a1", label: "intern_a1 · Intern" },
+  { username: "cm1", label: "cm1 · Community" },
 ];
 
+const DEMO_PASSWORD = "Nexta@123";
+
 export default function DevLogin() {
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function signIn(userId: number) {
-    setBusy(userId);
+  async function signIn(username: string) {
+    setBusy(username);
     setError(null);
     try {
-      const response = await fetch("/api/auth/dev-login", {
+      const response = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ username, password: DEMO_PASSWORD }),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? `login failed (${response.status})`);
+        const body = (await response.json().catch(() => ({}))) as { error?: string | { message?: string } };
+        const message = typeof body.error === "string" ? body.error : body.error?.message;
+        throw new Error(message ?? `login failed (${response.status})`);
       }
       window.location.assign("/nexta");
     } catch (cause) {
@@ -62,20 +64,20 @@ export default function DevLogin() {
           Pick a seeded account
         </h1>
         <p style={{ color: "#9db1c7", fontSize: 13, margin: 0 }}>
-          Local only. The API refuses these logins unless NEXTA_DEV_AUTH=1.
+          Signs in against the root API with the seeded account and password Nexta@123
         </p>
         <div style={{ display: "grid", gap: 8 }}>
           {SEEDED.map((account) => (
             <button
-              key={account.id}
-              onClick={() => signIn(account.id)}
+              key={account.username}
+              onClick={() => signIn(account.username)}
               disabled={busy !== null}
               style={{
                 textAlign: "left",
                 padding: "12px 14px",
                 borderRadius: 10,
                 border: "1px solid #1d3145",
-                background: busy === account.id ? "#12263a" : "#0d1c2b",
+                background: busy === account.username ? "#12263a" : "#0d1c2b",
                 color: "#e7eef7",
                 fontSize: 14,
                 cursor: "pointer",

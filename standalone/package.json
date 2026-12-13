@@ -2,21 +2,17 @@
   "name": "ayzen-nexta",
   "version": "1.0.0",
   "private": true,
-  "description": "Nexta \u2014 people ops operating system (interns, managers, outreach, proof of work, approvals, salary runs). Standalone extraction of module #10 from ayzen-monolith.",
+  "description": "Nexta \u2014 people ops operating system. UI reference SPA (module #10 shell) extracted from ayzen-monolith. The API and database stay in the repository root (server/, db/, shared/); this workspace adds no server and no schema.",
   "type": "module",
   "packageManager": "pnpm@10.26.1",
   "engines": {
     "node": ">=20.11"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
-    "dev:api": "pnpm --filter @ayzen/nexta-api dev",
     "dev:web": "pnpm --filter @ayzen/nexta-web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "db:migrate": "pnpm --filter @ayzen/nexta-db migrate",
-    "db:seed": "pnpm --filter @ayzen/nexta-db seed",
     "demo:build": "pnpm --filter @ayzen/nexta-web demo:build",
     "demo:shots": "pnpm --filter @ayzen/nexta-web demo:shots"
   },
