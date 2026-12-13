@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -13,6 +14,8 @@ import { requireAuth } from '../middleware/auth';
 import { getScope } from '../middleware/rbac';
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
+export const DEFAULT_UPLOAD_LIMIT = 60; // per user, per window
 export const UPLOAD_KINDS = ['chat_proof', 'task_proof', 'avatar', 'misc'] as const;
 
 const bodySchema = z.strictObject({ kind: z.enum(UPLOAD_KINDS).default('misc') });
@@ -37,12 +40,28 @@ const parseMultipart: RequestHandler = (req, res, next) => {
   });
 };
 
-export function uploadsRouter(db: DB) {
+/**
+ * Per-user upload limiter. Without it a single signed-in account can fill the disk (and the DB) with 5 MB
+ * files as fast as it can post them. Keyed on the user id (requireAuth runs first), never on req.ip.
+ */
+const uploadLimiter = (limit: number) => rateLimit({
+  windowMs: UPLOAD_WINDOW_MS,
+  limit,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user!.id,
+  handler: (_req, res) => {
+    res.status(429).json({ error: { code: 'too_many_uploads', message: 'Too many uploads. Try again later.' } });
+  },
+});
+
+export function uploadsRouter(db: DB, opts: { uploadLimit?: number } = {}) {
   const storage = getStorage(); // creates ./uploads on boot
   const r = Router();
+  const limit = uploadLimiter(opts.uploadLimit ?? DEFAULT_UPLOAD_LIMIT);
 
   // POST /api/uploads — multipart: file + kind
-  r.post('/', requireAuth, parseMultipart, asyncHandler(async (req, res) => {
+  r.post('/', requireAuth, limit, parseMultipart, asyncHandler(async (req, res) => {
     const { kind } = bodySchema.parse({ ...(req.body as Record<string, unknown>) });
     const file = req.file;
     if (!file) throw new DomainError('bad_request', 'Attach a file in the "file" field');
@@ -93,7 +112,13 @@ export function uploadsRouter(db: DB) {
     res.setHeader('Content-Length', String(row.size));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=0');
-    res.setHeader('Content-Disposition', 'inline');
+    // Only raster images may render inline on the app origin: a PDF is active content (embedded JS) and would
+    // run same-origin against the session cookie if a reviewer opened it in a tab, so it downloads instead.
+    const ext = row.path.slice(row.path.lastIndexOf('.') + 1).replace(/[^a-z0-9]/gi, '') || 'bin';
+    res.setHeader(
+      'Content-Disposition',
+      row.mime.startsWith('image/') ? 'inline' : `attachment; filename="upload-${row.id}.${ext}"`,
+    );
     stream.on('error', (e) => {
       console.error('upload stream error', row.id, e);
       res.destroy(e);

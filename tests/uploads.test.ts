@@ -206,11 +206,12 @@ describe('GET /api/uploads/:id', () => {
     }
   });
 
-  test('pdf is served as application/pdf inline', async () => {
+  test('pdf is served as application/pdf as an attachment', async () => {
     const pdf = (await (await upload('intern_a1', PDF)).json()) as Up;
     const res = await download('manager1', pdf.id);
     assert.equal(res.headers.get('content-type'), 'application/pdf');
-    assert.equal(res.headers.get('content-disposition'), 'inline');
+    // a PDF is active content: it downloads instead of rendering on the app origin
+    assert.match(res.headers.get('content-disposition') ?? '', /^attachment; filename="upload-[0-9a-f-]+\.pdf"$/);
   });
 
   test('not logged in -> 401; bad uuid -> 404; row whose file vanished -> 404', async () => {
