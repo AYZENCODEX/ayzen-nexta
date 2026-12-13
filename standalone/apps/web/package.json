@@ -8,7 +8,7 @@
     "dev": "vite --port 5173",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test src/pages/nexta/nav.test.ts src/pages/nexta/views.test.ts src/pages/nexta/wiring.test.ts",
+    "test": "node --import tsx --test src/pages/nexta/nav.test.ts src/pages/nexta/views.test.ts src/pages/nexta/wiring.test.ts src/pages/nexta/adapter.test.ts",
     "demo:build": "vite build --config vite.demo.config.ts",
     "demo:preview": "vite preview --config vite.demo.config.ts --port 4173 --host 127.0.0.1",
     "demo:shots": "node scripts/demo-shots.cjs"
