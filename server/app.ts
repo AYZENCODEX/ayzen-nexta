@@ -7,6 +7,7 @@ import type { DB } from '../db/types';
 import { asyncHandler } from './lib/http';
 import { attachUser } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/error';
+import { compress } from './lib/compression';
 import { passwordChangeGuard } from './middleware/rbac';
 import { adminJobsRouter } from './routes/adminJobs';
 import { approvalsRouter } from './routes/approvals';
@@ -44,6 +45,9 @@ export function createApp(
   const app = express();
   app.locals.db = db; // read by getScope() / audit()
   app.disable('x-powered-by');
+  // gzip for JSON/text responses above 1 KB: the read fan-out is the bulk of the
+  // bytes a view waits on, and repetitive JSON shrinks ~80%.
+  app.use(compress());
   if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1); // behind Replit/nginx: real client IP
   app.use(helmet());
   app.use(express.json({ limit: '1mb' }));

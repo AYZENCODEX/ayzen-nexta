@@ -35,7 +35,12 @@ export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 export type RootCall = { method: HttpMethod; path: string; body?: unknown };
 
 export type Plan = {
-  /** Calls run in order; their parsed bodies arrive in the same order. */
+  /**
+   * Calls whose parsed bodies arrive in this same order. All-GET plans are
+   * issued concurrently (independent reads); a plan containing a write runs
+   * them one after another so the mutation order the server sees is the
+   * declared order.
+   */
   calls: RootCall[];
   /** Join the root bodies into the shape the view expects. */
   adapt: (results: any[]) => unknown;
@@ -825,6 +830,21 @@ const errorText = (status: number, payload: any): string => {
 };
 
 /**
+ * Issue a plan's calls, preserving declared order in the result array.
+ *
+ * All-GET plans overlap (independent reads); a plan containing a write runs them
+ * one after another, so the order the server sees stays the declared order and
+ * no mutation races ahead of the call before it. Exported so the concurrency
+ * contract is testable without a browser.
+ */
+export async function runCalls<T>(calls: RootCall[], run: (call: RootCall) => Promise<T>): Promise<T[]> {
+  if (calls.every((call) => call.method === "GET")) return Promise.all(calls.map(run));
+  const out: T[] = [];
+  for (const call of calls) out.push(await run(call));
+  return out;
+}
+
+/**
  * The one fetch the views use. Anything outside /api/nexta/* passes through
  * unchanged (the SPA also loads /api/auth/* for sign-in and logout).
  */
@@ -843,8 +863,7 @@ export async function nextaFetch(path: string, init: { method?: HttpMethod; body
   const resolved = resolve(path, method, init.body);
   if ("blocked" in resolved) throw new Error(resolved.blocked);
 
-  const results: any[] = [];
-  for (const call of resolved.calls) {
+  const runCall = async (call: RootCall): Promise<unknown> => {
     const r = await fetch(call.path, {
       method: call.method,
       credentials: "include",
@@ -853,8 +872,13 @@ export async function nextaFetch(path: string, init: { method?: HttpMethod; body
     });
     const payload = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(errorText(r.status, payload));
-    results.push(payload);
-  }
+    return payload;
+  };
+
+  // Read-only plans overlap on the client: `notifications` is list+count,
+  // `analytics` is three counters, `pow` is logs+progress. Awaiting them one by
+  // one made a view wait N round trips for N independent reads.
+  const results = await runCalls(resolved.calls, runCall);
   return resolved.adapt(results);
 }
 

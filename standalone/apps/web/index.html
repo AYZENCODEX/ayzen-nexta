@@ -3,13 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0f14" />
     <title>Nexta — people ops</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      Fonts are loaded off the critical path: the stylesheet is fetched as a
+      preload and only promoted to a render-blocking stylesheet once it arrives.
+      Previously this <link rel="stylesheet"> blocked first paint until two
+      hosts (fonts.googleapis.com and fonts.gstatic.com) completed their DNS +
+      TLS handshakes, which is the slowest part of a cold load on a mobile
+      connection. The text renders in the fallback stack immediately and swaps
+      to Inter/Instrument Serif when they land (`display=swap`), so nothing
+      waits on the network to be readable. No-JS keeps the blocking form.
+    -->
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
-      rel="stylesheet"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>
