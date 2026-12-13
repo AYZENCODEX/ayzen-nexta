@@ -1,12 +1,14 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { sql } from 'drizzle-orm';
 import { db as defaultDb } from '../db/client';
 import type { DB } from '../db/types';
 import { asyncHandler } from './lib/http';
 import { attachUser } from './middleware/auth';
+import { csrfGuard } from './middleware/csrf';
 import { errorHandler, notFound } from './middleware/error';
+import { requestContext } from './middleware/requestContext';
+import { probeDb } from './lib/readiness';
 import { compress } from './lib/compression';
 import { passwordChangeGuard } from './middleware/rbac';
 import { adminJobsRouter } from './routes/adminJobs';
@@ -45,6 +47,8 @@ export function createApp(
   const app = express();
   app.locals.db = db; // read by getScope() / audit()
   app.disable('x-powered-by');
+  // Request id + one access line per request, first, so even a crash below is traceable.
+  app.use(requestContext);
   // gzip for JSON/text responses above 1 KB: the read fan-out is the bulk of the
   // bytes a view waits on, and repetitive JSON shrinks ~80%.
   app.use(compress());
@@ -52,19 +56,24 @@ export function createApp(
   app.use(helmet());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  app.use('/api', csrfGuard);
   app.use('/api', attachUser(db), passwordChangeGuard);
 
+  // Liveness: is the process up. No DB work, so a DB blip does not get the
+  // container restarted while it is still able to serve reads from cache.
+  app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, uptime: Math.round(process.uptime()) });
+  });
+
+  // Readiness: can it actually serve. 503 when Postgres is unreachable, so the
+  // platform drains the instance instead of sending it requests it will fail.
   app.get(
-    '/api/health',
+    '/api/ready',
     asyncHandler(async (_req, res) => {
-      let dbOk = false;
-      try {
-        await db.execute(sql`select 1`);
-        dbOk = true;
-      } catch {
-        dbOk = false;
-      }
-      res.json({ ok: true, db: dbOk });
+      const r = await probeDb(db);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(r.ok ? 200 : 503).json({ ok: r.ok, db: r.db, ms: r.ms });
     }),
   );
 

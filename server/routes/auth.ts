@@ -9,8 +9,11 @@ import { ROLE_PORTAL } from '../../shared/roles';
 import { asyncHandler } from '../lib/http';
 import { hashPassword, verifyPassword } from '../lib/password';
 import {
-  clearSessionCookie, createSession, destroySession, destroyUserSessions, setSessionCookie, type AuthUser,
+  clearSessionCookie, createSession, destroySession, destroyUserSessions, pruneUserSessions,
+  setSessionCookie, type AuthUser,
 } from '../lib/session';
+import { rotateCsrfCookie } from '../middleware/csrf';
+import { chooseStore } from '../lib/rateLimitStore';
 import { requireAuth } from '../middleware/auth';
 
 const MAX_FAILS = 5;
@@ -74,6 +77,10 @@ export function authRouter(db: DB, opts: { loginLimit?: number } = {}) {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (_req, res) => locked(res),
+    // Shared counters across instances when RATE_LIMIT_STORE=postgres.
+    store: chooseStore(db, 'login'),
+    // If the shared store is unreachable, count the request rather than 500 it.
+    passOnStoreError: true,
   });
 
   r.post('/login', loginLimiter, asyncHandler(async (req: Request, res) => {
@@ -87,9 +94,16 @@ export function authRouter(db: DB, opts: { loginLimit?: number } = {}) {
       return void invalid(res);
     }
     lock.reset(username);
+    // Housekeeping before the new row lands: expired rows out, oldest over the
+    // per-user cap out, so tokens do not accumulate per sign-in.
+    await pruneUserSessions(db, u.id);
     const { token } = await createSession(db, u.id, req);
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, u.id));
     setSessionCookie(res, token);
+    // Fresh CSRF token per login: a pre-existing cookie (cookie tossing from a
+    // sibling subdomain) can never be paired with this session.
+    rotateCsrfCookie(res);
+    res.setHeader('Cache-Control', 'no-store');
     res.json(publicUser(u));
   }));
 
