@@ -27,6 +27,7 @@ import {
 import { FALLBACK_NAV, canonicalPath, viewKeyFor, visibleNav, type NextaViewKey } from "./views";
 import { groupNav, matchNavEntry } from "./nav";
 import { NextaSidebar } from "./Sidebar";
+import { ViewBoundary } from "./Boundary";
 import { Search } from "lucide-react";
 import { bdt, initialsOf, label, send, useApi, type ApiState } from "./api";
 import {
@@ -211,7 +212,9 @@ export default function NextaPage() {
           {meLoading && !me ? (
             <div className="nx-load">loading module…</div>
           ) : (
-            <View key={viewKey} view={viewKey} me={me} role={role} onNavigate={setLocation} />
+            <ViewBoundary key={viewKey} what={current?.label ?? viewKey} onReset={reloadMe}>
+              <View view={viewKey} me={me} role={role} onNavigate={setLocation} />
+            </ViewBoundary>
           )}
         </div>
       </div>

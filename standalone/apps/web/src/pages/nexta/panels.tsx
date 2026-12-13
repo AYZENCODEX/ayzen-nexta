@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PERM_IDS, can, dhakaDay } from "@ayzen/nexta-core";
-import { label, useApi } from "./api";
+import { label, send, useApi } from "./api";
 import type { Approval, Lead, Me, Person, PowLog, PowProgress, Task, TreeNode } from "./page";
 
 /**
@@ -462,7 +462,6 @@ export function InboxView({ onNavigate }: { onNavigate: (to: string) => void }) 
   async function mark(id: number): Promise<void> {
     setBusy(true);
     try {
-      const { send } = await import("./api");
       await send(`/api/nexta/notifications/${id}/read`, {});
       feed.reload();
     } catch {
@@ -485,8 +484,7 @@ export function InboxView({ onNavigate }: { onNavigate: (to: string) => void }) 
             onClick={async () => {
               setBusy(true);
               try {
-                const { send } = await import("./api");
-                await send("/api/nexta/notifications/read-all", {});
+                          await send("/api/nexta/notifications/read-all", {});
                 feed.reload();
               } catch {
                 /* same */

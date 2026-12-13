@@ -14,7 +14,10 @@ services:
     branch: main
     buildCommand: npm install --include=dev --no-audit --no-fund
     startCommand: node --import tsx db/migrate.ts && node --import tsx db/seed-cli.ts && npm start
-    healthCheckPath: /api/health
+    # Readiness, not liveness: /api/health answers 200 with the DB down, so the
+    # platform used to keep an unusable instance in rotation. /api/ready is 503
+    # until Postgres answers.
+    healthCheckPath: /api/ready
     envVars:
       - key: NODE_ENV
         value: production
@@ -32,3 +35,15 @@ services:
         value: local
       - key: UPLOAD_DIR
         value: ./uploads
+      # Shared rate-limit counters. `postgres` is only correct once the
+      # rate_limit_hits table exists (the store creates it on first use); leave
+      # `memory` for a single instance. Set to postgres when the plan scales out.
+      - key: RATE_LIMIT_STORE
+        value: memory
+      # Comma-separated extra origins allowed to POST (e.g. the Vercel host). When
+      # set, an unsafe request whose Origin is neither this host nor a listed one
+      # is rejected. Leave empty to keep same-host only.
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: UPLOAD_QUOTA_BYTES
+        value: "209715200"

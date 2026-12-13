@@ -1,3 +1,4 @@
+import './csrfFetch'; // must run before any request is made
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
