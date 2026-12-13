@@ -1,0 +1,33 @@
+{
+  "name": "@ayzen/nexta-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nexta SPA: the premium shell (7-shade theme, grouped collapsible sidebar, mobile drawer) and the twelve role views.",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test src/pages/nexta/nav.test.ts src/pages/nexta/views.test.ts src/pages/nexta/wiring.test.ts",
+    "demo:build": "vite build --config vite.demo.config.ts",
+    "demo:preview": "vite preview --config vite.demo.config.ts --port 4173 --host 127.0.0.1",
+    "demo:shots": "node scripts/demo-shots.cjs"
+  },
+  "dependencies": {
+    "@ayzen/nexta-core": "workspace:*",
+    "lucide-react": "^0.545.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.0",
+    "playwright": "^1.59.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
+  }
+}
